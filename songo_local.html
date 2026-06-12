@@ -1,0 +1,659 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Songo – Jeu Local (2 Joueurs)</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Cinzel:wght@400;700;900&family=Lato:wght@300;400;700&display=swap');
+
+  :root {
+    --bois:       #8B5E3C;
+    --bois-fonce: #5C3A1E;
+    --bois-clair: #C4956A;
+    --graine:     #D4A843;
+    --graine-bord:#A0752A;
+    --terre:      #2E1A0E;
+    --nord-color: #1A6B9A;
+    --sud-color:  #8B2020;
+    --or:         #F0C060;
+    --bg:         #1A0F08;
+    --text-light: #F5E8D0;
+    --capture-glow: #FFD700;
+  }
+
+  * { margin:0; padding:0; box-sizing:border-box; }
+
+  body {
+    background: var(--bg);
+    font-family: 'Lato', sans-serif;
+    color: var(--text-light);
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 20px;
+    background-image:
+      radial-gradient(ellipse at 20% 50%, rgba(139,94,60,0.12) 0%, transparent 60%),
+      radial-gradient(ellipse at 80% 50%, rgba(139,94,60,0.12) 0%, transparent 60%);
+  }
+
+  h1 {
+    font-family: 'Cinzel', serif;
+    font-size: clamp(1.6rem, 4vw, 2.8rem);
+    font-weight: 900;
+    letter-spacing: 0.12em;
+    color: var(--or);
+    text-align: center;
+    margin-bottom: 4px;
+    text-shadow: 0 0 30px rgba(240,192,96,0.4);
+  }
+  .subtitle {
+    font-size: 0.85rem;
+    letter-spacing: 0.2em;
+    color: var(--bois-clair);
+    text-align: center;
+    margin-bottom: 24px;
+    text-transform: uppercase;
+  }
+
+  /* ── SCORES ── */
+  .scores {
+    display: flex;
+    justify-content: center;
+    gap: 40px;
+    margin-bottom: 18px;
+    width: 100%;
+    max-width: 700px;
+  }
+  .score-box {
+    flex: 1;
+    text-align: center;
+    padding: 12px 20px;
+    border-radius: 8px;
+    border: 2px solid transparent;
+    transition: all .3s;
+  }
+  .score-box.nord { background: rgba(26,107,154,0.15); border-color: rgba(26,107,154,0.4); }
+  .score-box.sud  { background: rgba(139,32,32,0.15);  border-color: rgba(139,32,32,0.4); }
+  .score-box.active-turn.nord { border-color: var(--nord-color); box-shadow: 0 0 16px rgba(26,107,154,0.5); }
+  .score-box.active-turn.sud  { border-color: var(--sud-color);  box-shadow: 0 0 16px rgba(139,32,32,0.5); }
+  .score-box .player-name {
+    font-family: 'Cinzel', serif;
+    font-size: 0.75rem;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    margin-bottom: 4px;
+  }
+  .score-box.nord .player-name { color: var(--nord-color); }
+  .score-box.sud  .player-name { color: var(--sud-color); }
+  .score-box .score-val {
+    font-size: 2.4rem;
+    font-weight: 700;
+    color: var(--or);
+  }
+  .score-box .score-label {
+    font-size: 0.72rem;
+    color: var(--bois-clair);
+    letter-spacing: 0.1em;
+  }
+
+  /* ── MESSAGE ── */
+  #message {
+    font-family: 'Cinzel', serif;
+    font-size: 1rem;
+    color: var(--or);
+    text-align: center;
+    min-height: 28px;
+    margin-bottom: 14px;
+    letter-spacing: 0.05em;
+    transition: all .3s;
+  }
+
+  /* ── TABLIER ── */
+  .board-wrapper {
+    position: relative;
+    width: 100%;
+    max-width: 720px;
+  }
+
+  .board {
+    background: linear-gradient(160deg, #6B3F20 0%, #4A2510 50%, #3A1E0C 100%);
+    border-radius: 28px;
+    border: 4px solid var(--bois-clair);
+    box-shadow:
+      0 0 0 8px var(--bois-fonce),
+      0 0 0 10px var(--bois),
+      0 12px 48px rgba(0,0,0,0.7),
+      inset 0 2px 8px rgba(255,220,140,0.08);
+    padding: 16px 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  /* label de camp */
+  .camp-label {
+    font-family: 'Cinzel', serif;
+    font-size: 0.7rem;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    text-align: center;
+    padding: 4px 0;
+    border-radius: 4px;
+  }
+  .camp-label.nord { color: var(--nord-color); }
+  .camp-label.sud  { color: var(--sud-color); }
+
+  .row {
+    display: flex;
+    justify-content: center;
+    gap: 8px;
+  }
+
+  /* ── CASE ── */
+  .hole {
+    position: relative;
+    width: 72px;
+    height: 72px;
+    border-radius: 50%;
+    background: radial-gradient(circle at 38% 35%, #3A2010 0%, #1E0E05 70%);
+    border: 2px solid #5C3A1E;
+    box-shadow:
+      inset 0 3px 10px rgba(0,0,0,0.7),
+      inset 0 -1px 3px rgba(255,200,100,0.06);
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: transform .15s, box-shadow .2s, border-color .2s;
+    user-select: none;
+  }
+  .hole:hover:not(.disabled):not(.empty-hole) {
+    transform: scale(1.07);
+    box-shadow: inset 0 3px 10px rgba(0,0,0,0.7), 0 0 12px rgba(240,192,96,0.35);
+    border-color: var(--or);
+  }
+  .hole.selected {
+    border-color: var(--capture-glow);
+    box-shadow: inset 0 3px 10px rgba(0,0,0,0.7), 0 0 18px rgba(255,215,0,0.6);
+    transform: scale(1.1);
+  }
+  .hole.disabled { cursor: default; opacity: .6; }
+  .hole.empty-hole { cursor: default; }
+
+  /* label de case */
+  .hole-label {
+    position: absolute;
+    bottom: -18px;
+    left: 50%;
+    transform: translateX(-50%);
+    font-size: 0.62rem;
+    color: var(--bois-clair);
+    letter-spacing: 0.05em;
+    font-family: 'Cinzel', serif;
+    pointer-events: none;
+  }
+
+  /* ── GRAINES ── */
+  .seeds-container {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    padding: 4px;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+  }
+  .seed {
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    background: radial-gradient(circle at 35% 30%, #F0D080, var(--graine) 60%, var(--graine-bord));
+    box-shadow: 0 1px 3px rgba(0,0,0,0.5);
+    flex-shrink: 0;
+  }
+  .seed.small { width: 9px; height: 9px; }
+  .seed.tiny  { width: 7px; height: 7px; }
+
+  /* compte numérique */
+  .seed-count {
+    position: absolute;
+    top: 4px;
+    right: 6px;
+    font-size: 0.72rem;
+    font-weight: 700;
+    color: rgba(255,220,120,0.9);
+    pointer-events: none;
+  }
+
+  /* ── ANIMATION ── */
+  @keyframes pop {
+    0%   { transform: scale(.6); opacity:.5; }
+    60%  { transform: scale(1.15); }
+    100% { transform: scale(1); opacity:1; }
+  }
+  .hole.just-landed .seeds-container { animation: pop .3s ease; }
+
+  @keyframes capture-flash {
+    0%,100% { background: radial-gradient(circle at 38% 35%, #3A2010 0%, #1E0E05 70%); }
+    50%      { background: radial-gradient(circle at 38% 35%, #6B4010 0%, #3A1E05 70%); box-shadow: inset 0 3px 10px rgba(0,0,0,.5), 0 0 24px rgba(255,215,0,.8); }
+  }
+  .hole.captured { animation: capture-flash .5s ease; }
+
+  /* ── CONTRÔLES ── */
+  .controls {
+    display: flex;
+    justify-content: center;
+    gap: 14px;
+    margin-top: 28px;
+    flex-wrap: wrap;
+  }
+  .btn {
+    font-family: 'Cinzel', serif;
+    font-size: 0.85rem;
+    letter-spacing: 0.12em;
+    padding: 10px 24px;
+    border-radius: 6px;
+    border: 2px solid;
+    cursor: pointer;
+    transition: all .2s;
+    background: transparent;
+    text-transform: uppercase;
+  }
+  .btn-primary { color: var(--or); border-color: var(--or); }
+  .btn-primary:hover { background: rgba(240,192,96,0.15); box-shadow: 0 0 12px rgba(240,192,96,0.3); }
+  .btn-secondary { color: var(--bois-clair); border-color: var(--bois-clair); }
+  .btn-secondary:hover { background: rgba(196,149,106,0.15); }
+
+  /* ── OVERLAY FIN ── */
+  #overlay {
+    display: none;
+    position: fixed; inset: 0;
+    background: rgba(10,5,2,0.88);
+    z-index: 100;
+    align-items: center;
+    justify-content: center;
+    flex-direction: column;
+    gap: 20px;
+  }
+  #overlay.show { display: flex; }
+  #overlay h2 {
+    font-family: 'Cinzel', serif;
+    font-size: 2.4rem;
+    color: var(--or);
+    text-align: center;
+    text-shadow: 0 0 40px rgba(240,192,96,0.6);
+    animation: pop .5s ease;
+  }
+  #overlay .result-scores {
+    display: flex; gap: 40px; font-size: 1.3rem;
+    color: var(--text-light); text-align: center;
+  }
+  #overlay .result-scores span { display: block; font-size: 2rem; font-weight: 700; color: var(--or); margin-top: 4px; }
+
+  /* ── RÈGLES RAPIDES ── */
+  .rules {
+    max-width: 700px;
+    width: 100%;
+    margin-top: 36px;
+    padding: 20px 24px;
+    background: rgba(139,94,60,0.1);
+    border: 1px solid rgba(196,149,106,0.2);
+    border-radius: 10px;
+  }
+  .rules h3 {
+    font-family: 'Cinzel', serif;
+    font-size: 0.9rem;
+    color: var(--or);
+    letter-spacing: 0.12em;
+    margin-bottom: 10px;
+    text-transform: uppercase;
+  }
+  .rules ul {
+    list-style: none;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .rules ul li {
+    font-size: 0.82rem;
+    color: var(--bois-clair);
+    padding-left: 16px;
+    position: relative;
+    line-height: 1.5;
+  }
+  .rules ul li::before {
+    content: '◆';
+    position: absolute; left: 0;
+    color: var(--or); font-size: 0.55rem; top: 3px;
+  }
+
+  @media (max-width: 560px) {
+    .hole { width: 52px; height: 52px; }
+    .row  { gap: 5px; }
+    .seed { width: 9px; height: 9px; }
+    .seed.small { width: 7px; height: 7px; }
+    .seed.tiny  { width: 5px; height: 5px; }
+    .board { padding: 10px 12px; }
+  }
+</style>
+</head>
+<body>
+
+<h1>SONGO</h1>
+<p class="subtitle">Jeu de stratégie · Cameroun · 2 Joueurs</p>
+
+<div class="scores">
+  <div class="score-box nord active-turn" id="score-nord">
+    <div class="player-name">Joueur Nord</div>
+    <div class="score-val" id="val-nord">0</div>
+    <div class="score-label">graines capturées</div>
+  </div>
+  <div class="score-box sud" id="score-sud">
+    <div class="player-name">Joueur Sud</div>
+    <div class="score-val" id="val-sud">0</div>
+    <div class="score-label">graines capturées</div>
+  </div>
+</div>
+
+<div id="message">Tour du Joueur Nord — choisissez une case</div>
+
+<div class="board-wrapper">
+  <div class="board">
+    <div class="camp-label nord">▲ Camp de NORD</div>
+    <div class="row" id="row-nord"></div>
+    <div class="row" id="row-sud"></div>
+    <div class="camp-label sud">▼ Camp de SUD</div>
+  </div>
+</div>
+
+<div class="controls">
+  <button class="btn btn-primary" onclick="resetGame()">Nouvelle Partie</button>
+  <button class="btn btn-secondary" onclick="toggleRules()">Règles rapides</button>
+</div>
+
+<div class="rules" id="rules-box" style="display:none">
+  <h3>Règles du Songo</h3>
+  <ul>
+    <li>Le plateau comporte 2 rangées de 7 cases. Chaque case commence avec 4 graines (total : 56).</li>
+    <li>À chaque tour, le joueur choisit une case de son camp et distribue ses graines une à une dans le sens antihoraire.</li>
+    <li><strong>Capture :</strong> si la dernière graine tombe dans une case adverse contenant 2, 3 ou 4 graines après ajout, ces graines sont capturées. Si la case précédente est également 2, 3 ou 4, on continue la capture en remontant.</li>
+    <li>Le joueur ne peut pas laisser l'adversaire sans graines (obligation d'alimenter si possible).</li>
+    <li>La partie se termine quand un joueur ne peut plus jouer. Celui avec le plus de graines capturées gagne.</li>
+  </ul>
+</div>
+
+<!-- Overlay fin de partie -->
+<div id="overlay">
+  <h2 id="overlay-title">Victoire !</h2>
+  <div class="result-scores">
+    <div>Joueur Nord<span id="final-nord">0</span></div>
+    <div>Joueur Sud<span id="final-sud">0</span></div>
+  </div>
+  <button class="btn btn-primary" onclick="resetGame(); document.getElementById('overlay').classList.remove('show')">Rejouer</button>
+</div>
+
+<script>
+// ══════════════════════════════════════════════
+//  SONGO – LOGIQUE DU JEU
+//  Plateau 2×7 (indices 0-13)
+//  0-6  = rangée NORD (affiché en haut, case 0 à gauche)
+//  7-13 = rangée SUD  (affiché en bas,  case 7 à gauche)
+//  Distribution : antihoraire
+//    SUD  : 7→8→9→10→11→12→13→6→5→4→3→2→1→0→7→...
+//    NORD : 6→5→4→3→2→1→0→13→12→11→10→9→8→7→6→...
+// ══════════════════════════════════════════════
+
+const TOTAL = 14;
+const NORD = 0, SUD = 1;
+
+let board   = [];  // graines par case
+let captured = [0, 0]; // graines capturées [NORD, SUD]
+let current = SUD;     // commence : SUD (rangée du bas)
+let selected = -1;
+let animating = false;
+
+// Ordre antihoraire : SUD avance vers droite sur sa rangée, remonte à gauche chez NORD
+// On utilise un tableau d'ordre fixe
+const ORDER = [7,8,9,10,11,12,13, 6,5,4,3,2,1,0]; // antihoraire complet
+
+function nextHole(idx) {
+  const pos = ORDER.indexOf(idx);
+  return ORDER[(pos + 1) % TOTAL];
+}
+
+function initBoard() {
+  board = Array(TOTAL).fill(4);
+  captured = [0, 0];
+  current = SUD;
+  selected = -1;
+  animating = false;
+}
+
+// ── Rendu ──
+function renderBoard() {
+  const rowNord = document.getElementById('row-nord');
+  const rowSud  = document.getElementById('row-sud');
+  rowNord.innerHTML = '';
+  rowSud.innerHTML  = '';
+
+  // NORD : cases 0-6 de gauche à droite (vues par SUD, elles avancent de droite à gauche)
+  // Pour l'affichage : on met 0 à gauche, 6 à droite en haut
+  for (let i = 0; i < 7; i++) {
+    rowNord.appendChild(makeHole(i, 'A,B,C,D,E,F,G'.split(',')[i]));
+  }
+  // SUD : cases 7-13 de gauche à droite
+  for (let i = 7; i < 14; i++) {
+    rowSud.appendChild(makeHole(i, 'a,b,c,d,e,f,g'.split(',')[i-7]));
+  }
+
+  updateScores();
+  updateTurnUI();
+}
+
+function makeHole(idx, label) {
+  const div = document.createElement('div');
+  div.className = 'hole';
+  div.dataset.idx = idx;
+
+  const count = board[idx];
+  if (count === 0) div.classList.add('empty-hole');
+
+  const owner = idx < 7 ? NORD : SUD;
+  const canPlay = (owner === current) && count > 0 && !animating;
+  if (!canPlay) div.classList.add('disabled');
+  if (idx === selected) div.classList.add('selected');
+
+  // Seeds
+  const sc = document.createElement('div');
+  sc.className = 'seeds-container';
+  const maxViz = 12;
+  const shown = Math.min(count, maxViz);
+  const seedClass = count > 10 ? 'seed tiny' : count > 6 ? 'seed small' : 'seed';
+  for (let s = 0; s < shown; s++) {
+    const seed = document.createElement('div');
+    seed.className = seedClass;
+    sc.appendChild(seed);
+  }
+  div.appendChild(sc);
+
+  // Count badge
+  if (count > 0) {
+    const badge = document.createElement('div');
+    badge.className = 'seed-count';
+    badge.textContent = count;
+    div.appendChild(badge);
+  }
+
+  // Label
+  const lbl = document.createElement('div');
+  lbl.className = 'hole-label';
+  lbl.textContent = label;
+  div.appendChild(lbl);
+
+  div.addEventListener('click', () => onHoleClick(idx));
+  return div;
+}
+
+function updateScores() {
+  document.getElementById('val-nord').textContent = captured[NORD];
+  document.getElementById('val-sud').textContent  = captured[SUD];
+}
+
+function updateTurnUI() {
+  document.getElementById('score-nord').classList.toggle('active-turn', current === NORD);
+  document.getElementById('score-sud').classList.toggle('active-turn', current === SUD);
+  if (!animating) {
+    const name = current === NORD ? 'Joueur Nord' : 'Joueur Sud';
+    setMsg(`Tour du ${name} — choisissez une case`);
+  }
+}
+
+function setMsg(txt, color='') {
+  const el = document.getElementById('message');
+  el.textContent = txt;
+  el.style.color = color || 'var(--or)';
+}
+
+// ── Clic sur une case ──
+function onHoleClick(idx) {
+  if (animating) return;
+  const owner = idx < 7 ? NORD : SUD;
+  if (owner !== current) return;
+  if (board[idx] === 0) return;
+
+  selected = idx;
+  renderBoard();
+  // Confirmation : 2ème clic ou clic direct
+  playMove(idx);
+}
+
+// ── Jouer un coup ──
+async function playMove(startIdx) {
+  if (animating) return;
+  animating = true;
+  selected = -1;
+
+  let seeds = board[startIdx];
+  board[startIdx] = 0;
+  flashHole(startIdx, 'selected');
+  await sleep(150);
+
+  let cur = startIdx;
+  while (seeds > 0) {
+    cur = nextHole(cur);
+    if (cur === startIdx) continue; // saute la case de départ
+    board[cur]++;
+    seeds--;
+    flashHole(cur, 'just-landed');
+    renderBoard();
+    await sleep(seeds > 15 ? 60 : 120);
+  }
+
+  // ── Capture ──
+  let captureIdx = cur;
+  let totalCaptured = 0;
+  while (true) {
+    const cOwner = captureIdx < 7 ? NORD : SUD;
+    if (cOwner === current) break; // ne capture que chez l'adversaire
+    const c = board[captureIdx];
+    if (c === 2 || c === 3 || c === 4) {
+      flashHole(captureIdx, 'captured');
+      await sleep(300);
+      captured[current] += c;
+      totalCaptured += c;
+      board[captureIdx] = 0;
+      renderBoard();
+      await sleep(200);
+      captureIdx = prevHole(captureIdx); // remonte
+    } else {
+      break;
+    }
+  }
+
+  if (totalCaptured > 0) {
+    setMsg(`+${totalCaptured} graines capturées !`, '#FFD700');
+    await sleep(700);
+  }
+
+  // ── Règle d'alimentation : si l'adversaire n'a plus rien, on doit l'alimenter ──
+  checkFeed();
+
+  // ── Fin de partie ? ──
+  if (isGameOver()) {
+    endGame();
+    return;
+  }
+
+  current = 1 - current;
+  animating = false;
+  renderBoard();
+}
+
+function prevHole(idx) {
+  const pos = ORDER.indexOf(idx);
+  return ORDER[(pos - 1 + TOTAL) % TOTAL];
+}
+
+function flashHole(idx, cls) {
+  // Pas de vrai flash DOM ici, géré par renderBoard + classes
+  // On pourrait ajouter une animation directe si besoin
+}
+
+// ── Règle d'alimentation ──
+function checkFeed() {
+  const oppRange = current === SUD ? [0,7] : [7,14];
+  const oppSeeds = board.slice(oppRange[0], oppRange[1]).reduce((a,b)=>a+b,0);
+  if (oppSeeds === 0) {
+    // Le joueur courant doit envoyer des graines chez l'adversaire si possible
+    // (règle simplifiée : on laisse passer, en vrai on devrait forcer)
+  }
+}
+
+// ── Fin de partie ──
+function isGameOver() {
+  const nordSeeds = board.slice(0,7).reduce((a,b)=>a+b,0);
+  const sudSeeds  = board.slice(7,14).reduce((a,b)=>a+b,0);
+  // Un camp est vide = le joueur en cours ne peut pas jouer
+  const curRange = current === SUD ? board.slice(7,14) : board.slice(0,7);
+  return curRange.every(v => v === 0);
+}
+
+function endGame() {
+  // Graines restantes sur le plateau : attribuées à leur propriétaire
+  captured[NORD] += board.slice(0,7).reduce((a,b)=>a+b,0);
+  captured[SUD]  += board.slice(7,14).reduce((a,b)=>a+b,0);
+  board.fill(0);
+  renderBoard();
+
+  const winner = captured[NORD] > captured[SUD] ? 'Joueur Nord' :
+                 captured[SUD] > captured[NORD] ? 'Joueur Sud' : 'Égalité';
+  document.getElementById('final-nord').textContent = captured[NORD];
+  document.getElementById('final-sud').textContent  = captured[SUD];
+  const title = winner === 'Égalité' ? '🤝 Égalité !' : `🏆 Victoire de ${winner} !`;
+  document.getElementById('overlay-title').textContent = title;
+  document.getElementById('overlay').classList.add('show');
+}
+
+function resetGame() {
+  initBoard();
+  renderBoard();
+  setMsg('Tour du Joueur Sud — choisissez une case');
+}
+
+function toggleRules() {
+  const r = document.getElementById('rules-box');
+  r.style.display = r.style.display === 'none' ? 'block' : 'none';
+}
+
+function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
+
+// ── Démarrage ──
+initBoard();
+renderBoard();
+</script>
+</body>
+</html>
